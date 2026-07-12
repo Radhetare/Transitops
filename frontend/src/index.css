@@ -91,9 +91,46 @@ html.dark .recharts-default-tooltip {
 }
 
 /* Sidebar and dialog text override adjustments */
-html.dark aside span, 
-html.dark aside button {
-  color: #f8fafc !important;
+html.dark aside p {
+  color: #64748b !important; /* slate-500 for Workspace header */
+}
+
+html.dark aside button:not(.bg-blue-50) span {
+  color: #94a3b8 !important; /* slate-400 for inactive text */
+}
+
+html.dark aside button:not(.bg-blue-50) svg {
+  color: #64748b !important; /* slate-500 for inactive icons */
+}
+
+html.dark aside button:hover:not(.bg-blue-50) {
+  background-color: #334155 !important; /* slate-700 dark background on hover */
+}
+
+html.dark aside button:hover:not(.bg-blue-50) span {
+  color: #f8fafc !important; /* white for hovered text */
+}
+
+html.dark aside button:hover:not(.bg-blue-50) svg {
+  color: #3b82f6 !important; /* blue-500 for hovered icons */
+}
+
+html.dark aside .text-slate-950 {
+  color: #f8fafc !important; /* TransitOps title */
+}
+
+/* Active sidebar item in dark mode */
+html.dark aside .bg-blue-50 {
+  background-color: #1e3a8a !important; /* rich dark blue bg */
+  border-color: #3b82f6 !important;
+}
+
+html.dark aside .bg-blue-50 span {
+  color: #f8fafc !important; /* white text for active menu item */
+}
+
+html.dark aside .bg-blue-50 svg {
+  color: #60a5fa !important; /* bright blue for active icon */
 }
 
 html.dark aside .bg-slate-100 {
@@ -102,4 +139,14 @@ html.dark aside .bg-slate-100 {
 
 html.dark .shadow-sm {
   box-shadow: none !important;
+}
+
+/* Top bar header hover and active state styles in dark mode */
+html.dark header button:hover {
+  background-color: #334155 !important;
+}
+
+html.dark header button[aria-expanded="true"],
+html.dark header button.bg-slate-100 {
+  background-color: #334155 !important;
 }

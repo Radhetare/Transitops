@@ -156,7 +156,7 @@ export function DashboardPage({ onNavigate, refreshInterval = '10s' }: Dashboard
     const inShop = dashboardData.vehicles_in_shop || 0;
     const suspended = drivers.filter(d => d.status === 'Suspended').length;
     
-    let score = 100 - (inShop * 15) - (expired * 10) - (suspended * 15);
+    let score = 100 - (inShop * 2) - (expired * 5) - (suspended * 5);
     score = Math.max(0, Math.min(100, score));
     
     let status = 'Excellent';

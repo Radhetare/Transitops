@@ -86,7 +86,7 @@ def seed_data():
         for i in range(len(names)):
             name = names[i]
             category = "HEAVY" if i % 2 == 0 else "LIGHT"
-            expiry = "2025-03-20" if i == 2 else f"202{7 + (i % 4)}-06-15"
+            expiry = "2025-03-20" if i == 2 else f"{2027 + (i % 4)}-06-15"
             status = "Available"
             if i in [1, 5, 8, 12, 17]:
                 status = "On Trip"

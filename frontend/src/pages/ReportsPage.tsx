@@ -259,7 +259,7 @@ export function ReportsPage() {
     } catch { return false; }
   }).length;
   const suspendedDrivers = drivers.filter(d => d.status === 'Suspended').length;
-  let score = 100 - (vehiclesInShop * 15) - (expiredDrivers * 10) - (suspendedDrivers * 15);
+  let score = 100 - (vehiclesInShop * 2) - (expiredDrivers * 5) - (suspendedDrivers * 5);
   score = Math.max(0, Math.min(100, score));
 
   return (
