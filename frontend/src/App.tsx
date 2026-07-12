@@ -140,7 +140,7 @@ export function App() {
   const renderPage = () => {
     switch (activePage) {
       case 'Dashboard':
-        return <DashboardPage />;
+        return <DashboardPage onNavigate={setActivePage} />;
       case 'Vehicles':
         return <VehiclesPage />;
       case 'Drivers':

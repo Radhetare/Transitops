@@ -5,6 +5,7 @@ import {
   AlertCircleIcon, ShieldCheckIcon, ShieldAlertIcon 
 } from 'lucide-react';
 import { showToast } from '../utils/toast';
+import { TableSkeleton, EmptyState } from '../components/FeedbackStates';
 
 export function ReportsPage() {
   const [reports, setReports] = useState<ReportData[]>([]);
@@ -65,19 +66,32 @@ export function ReportsPage() {
               Analyze fleet financial health, ROI, operational costs, and fuel efficiency metrics.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            disabled={exporting || loading}
-            className="flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:opacity-50"
-          >
-            {exporting ? (
-              <Loader2Icon className="h-4 w-4 animate-spin" />
-            ) : (
-              <DownloadIcon className="h-4 w-4" />
-            )}
-            Export CSV
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              disabled={exporting || loading}
+              className="flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:opacity-50"
+            >
+              {exporting ? (
+                <Loader2Icon className="h-4 w-4 animate-spin" />
+              ) : (
+                <DownloadIcon className="h-4 w-4" />
+              )}
+              Export CSV
+            </button>
+            <button
+              type="button"
+              disabled
+              className="relative flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-400 shadow-sm transition cursor-not-allowed opacity-75"
+            >
+              <DownloadIcon className="h-4 w-4 text-slate-350" />
+              Export PDF
+              <span className="absolute -top-2 -right-1 rounded-full bg-slate-150 border border-slate-200 px-1.5 py-0.5 text-[8px] font-bold text-slate-650 uppercase tracking-wide">
+                Coming Soon
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* Fleet Financial Overview Cards */}
@@ -119,11 +133,8 @@ export function ReportsPage() {
         {/* Analytics Table */}
         <section className="mt-6 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           {loading ? (
-            <div className="grid min-h-[240px] place-items-center">
-              <div className="flex flex-col items-center gap-2">
-                <Loader2Icon className="h-8 w-8 animate-spin text-blue-600" />
-                <span className="text-sm text-slate-500">Compiling analytics reports...</span>
-              </div>
+            <div className="p-6">
+              <TableSkeleton />
             </div>
           ) : error ? (
             <div className="grid min-h-[240px] place-items-center p-6 text-center">
@@ -141,12 +152,12 @@ export function ReportsPage() {
               </div>
             </div>
           ) : reports.length === 0 ? (
-            <div className="grid min-h-[240px] place-items-center p-6 text-center">
-              <div>
-                <FileBarChartIcon className="mx-auto h-8 w-8 text-slate-300" />
-                <h3 className="mt-2 text-sm font-semibold text-slate-800">No fleet assets registered</h3>
-                <p className="mt-1 text-xs text-slate-500">Once vehicles and trips are recorded, financial metrics will appear here.</p>
-              </div>
+            <div className="p-6">
+              <EmptyState
+                title="No analytics available"
+                description="Once fleet vehicles, fuel logs, and trips are registered, operational efficiency calculations will appear here."
+                icon={FileBarChartIcon}
+              />
             </div>
           ) : (
             <div className="overflow-x-auto">

@@ -5,6 +5,7 @@ import {
   AlertCircleIcon, XIcon, CalendarIcon, DollarSignIcon
 } from 'lucide-react';
 import { showToast } from '../utils/toast';
+import { TableSkeleton, EmptyState } from '../components/FeedbackStates';
 
 export function FuelLogsPage() {
   const [logs, setLogs] = useState<FuelLog[]>([]);
@@ -157,11 +158,8 @@ export function FuelLogsPage() {
         {/* Table */}
         <section className="mt-5 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           {loading ? (
-            <div className="grid min-h-[240px] place-items-center">
-              <div className="flex flex-col items-center gap-2">
-                <Loader2Icon className="h-8 w-8 animate-spin text-blue-600" />
-                <span className="text-sm text-slate-500">Loading fuel activity...</span>
-              </div>
+            <div className="p-6">
+              <TableSkeleton />
             </div>
           ) : error ? (
             <div className="grid min-h-[240px] place-items-center p-6 text-center">
@@ -179,12 +177,14 @@ export function FuelLogsPage() {
               </div>
             </div>
           ) : filteredLogs.length === 0 ? (
-            <div className="grid min-h-[240px] place-items-center p-6 text-center">
-              <div>
-                <FuelIcon className="mx-auto h-8 w-8 text-slate-300" />
-                <h3 className="mt-2 text-sm font-semibold text-slate-800">No fuel records found</h3>
-                <p className="mt-1 text-xs text-slate-500">Create a fuel log to see consumption trends.</p>
-              </div>
+            <div className="p-6">
+              <EmptyState
+                title="No fuel logs found"
+                description="Keep track of fuel consumption trends by logging your first fuel receipt."
+                actionLabel="Log fuel purchase"
+                onAction={openAddDialog}
+                icon={FuelIcon}
+              />
             </div>
           ) : (
             <div className="overflow-x-auto">

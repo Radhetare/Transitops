@@ -90,6 +90,50 @@ def get_dashboard_data(
             "driver_name": d.name if d else "Unknown"
         })
 
+    # 7. Action Center calculations
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    expired_licenses_count = sum(1 for d in drivers if d.license_expiry < today_str)
+    vehicles_in_maintenance_count = sum(1 for v in vehicles if v.status == "In Shop")
+    trips_awaiting_dispatch_count = sum(1 for t in trips if t.status == "Draft")
+    
+    # Missing fuel logs today for active non-retired vehicles
+    logged_today_vehs = {log.vehicle_id for log in fuel_logs if log.date == today_str}
+    missing_fuel_logs_count = sum(1 for v in vehicles if v.status != "Retired" and v.id not in logged_today_vehs)
+
+    # 8. Activity Timeline compilation
+    timeline = []
+    # Add recent trips
+    for t in sorted(trips, key=lambda x: x.id or 0, reverse=True)[:3]:
+        action = "Dispatched" if t.status == "Dispatched" else ("Completed" if t.status == "Completed" else "Planned (Draft)")
+        # Find vehicle reg
+        v_reg = next((v.registration_number for v in vehicles if v.id == t.vehicle_id), f"ID {t.vehicle_id}")
+        time_str = t.start_time[:16].replace("T", " ") if t.start_time else "Recent"
+        timeline.append({
+            "time": time_str,
+            "message": f"Trip TRP-{t.id} {action} ({t.source} → {t.destination}) using {v_reg}",
+            "type": "trip"
+        })
+    # Add maintenance logs
+    for m in sorted(maintenances, key=lambda x: x.id or 0, reverse=True)[:2]:
+        status_str = "Scheduled" if m.status == "In Progress" else "Completed"
+        v_reg = next((v.registration_number for v in vehicles if v.id == m.vehicle_id), f"ID {m.vehicle_id}")
+        timeline.append({
+            "time": m.start_date,
+            "message": f"Maintenance {status_str} for {v_reg}: {m.title}",
+            "type": "maintenance"
+        })
+    # Add fuel logs
+    for f in sorted(fuel_logs, key=lambda x: x.id or 0, reverse=True)[:2]:
+        v_reg = next((v.registration_number for v in vehicles if v.id == f.vehicle_id), f"ID {f.vehicle_id}")
+        timeline.append({
+            "time": f.date,
+            "message": f"Fuel purchase: {f.liters}L logged for {v_reg}",
+            "type": "fuel"
+        })
+    
+    # Sort by time descending
+    timeline = sorted(timeline, key=lambda x: x["time"], reverse=True)[:5]
+
     return {
         "active_vehicles": active_vehicles,
         "available_vehicles": available_vehicles,
@@ -100,5 +144,12 @@ def get_dashboard_data(
         "vehicle_status": vehicle_status,
         "fuel_cost_trend": fuel_trend,
         "operational_costs": operational_costs,
-        "recent_trips": recent_trips_data
+        "recent_trips": recent_trips_data,
+        "action_center": {
+            "expired_licenses_count": expired_licenses_count,
+            "vehicles_in_maintenance_count": vehicles_in_maintenance_count,
+            "trips_awaiting_dispatch_count": trips_awaiting_dispatch_count,
+            "missing_fuel_logs_count": missing_fuel_logs_count
+        },
+        "activity_timeline": timeline
     }

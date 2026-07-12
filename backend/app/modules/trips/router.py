@@ -5,9 +5,9 @@ from pydantic import BaseModel, Field
 from datetime import datetime, timezone
 from app.db.session import get_session
 from app.db.models import Trip, Vehicle, Driver, FuelLog
-from app.modules.auth.dependencies import get_current_user
+from app.modules.auth.dependencies import get_current_user, require_admin_or_manager
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_admin_or_manager)])
 
 class TripBase(BaseModel):
     source: str

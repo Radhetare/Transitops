@@ -5,6 +5,7 @@ import {
   Loader2Icon, AlertCircleIcon, XIcon, CheckCircle2Icon, ShieldAlertIcon 
 } from 'lucide-react';
 import { showToast } from '../utils/toast';
+import { TableSkeleton, EmptyState, ConfirmDialog } from '../components/FeedbackStates';
 
 export function DriversPage() {
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -18,6 +19,9 @@ export function DriversPage() {
   const [editingDriver, setEditingDriver] = useState<Driver | null>(null);
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  
+  // Custom confirm delete state
+  const [deleteDriverId, setDeleteDriverId] = useState<number | null>(null);
 
   // Form Fields
   const [name, setName] = useState('');
@@ -72,14 +76,20 @@ export function DriversPage() {
     setIsDialogOpen(true);
   };
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm('Are you sure you want to delete this driver profile?')) return;
+  const handleDeleteClick = (id: number) => {
+    setDeleteDriverId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (deleteDriverId === null) return;
     try {
-      await driverService.delete(id);
+      await driverService.delete(deleteDriverId);
       showToast('Driver profile deleted successfully!', 'success');
       fetchDrivers();
     } catch (err: any) {
       showToast(err.response?.data?.detail || 'Failed to delete driver.', 'error');
+    } finally {
+      setDeleteDriverId(null);
     }
   };
 
@@ -132,7 +142,7 @@ export function DriversPage() {
     const matchesSearch = 
       d.name.toLowerCase().includes(search.toLowerCase()) ||
       d.license_number.toLowerCase().includes(search.toLowerCase()) ||
-      d.contact_number.includes(search);
+      d.contact_number.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter ? d.status === statusFilter : true;
     return matchesSearch && matchesStatus;
   });
@@ -243,11 +253,8 @@ export function DriversPage() {
         {/* Drivers List Table */}
         <section className="mt-5 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           {loading ? (
-            <div className="grid min-h-[240px] place-items-center">
-              <div className="flex flex-col items-center gap-2">
-                <Loader2Icon className="h-8 w-8 animate-spin text-blue-600" />
-                <span className="text-sm text-slate-500">Loading drivers...</span>
-              </div>
+            <div className="p-6">
+              <TableSkeleton />
             </div>
           ) : error ? (
             <div className="grid min-h-[240px] place-items-center p-6 text-center">
@@ -265,12 +272,14 @@ export function DriversPage() {
               </div>
             </div>
           ) : filteredDrivers.length === 0 ? (
-            <div className="grid min-h-[240px] place-items-center p-6 text-center">
-              <div>
-                <UsersRoundIcon className="mx-auto h-8 w-8 text-slate-300" />
-                <h3 className="mt-2 text-sm font-semibold text-slate-800">No drivers found</h3>
-                <p className="mt-1 text-xs text-slate-500">Try adjusting your filters or search terms.</p>
-              </div>
+            <div className="p-6">
+              <EmptyState
+                title="No drivers found"
+                description="Get started by registering your transport drivers or adjust filters."
+                actionLabel="Register driver"
+                onAction={openAddDialog}
+                icon={UsersRoundIcon}
+              />
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -340,7 +349,7 @@ export function DriversPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => d.id && handleDelete(d.id)}
+                              onClick={() => d.id && handleDeleteClick(d.id)}
                               className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
                               title="Delete Profile"
                             >
@@ -514,7 +523,15 @@ export function DriversPage() {
             </div>
           </div>
         )}
-
+        
+        <ConfirmDialog 
+          isOpen={deleteDriverId !== null} 
+          title="Delete Driver Profile?" 
+          message="Are you sure you want to delete this driver profile? This action will permanently remove their record and all historical trip assignments from the system." 
+          confirmLabel="Delete Driver"
+          onConfirm={confirmDelete} 
+          onCancel={() => setDeleteDriverId(null)} 
+        />
       </div>
     </main>
   );

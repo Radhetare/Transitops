@@ -5,6 +5,7 @@ import {
   Loader2Icon, AlertCircleIcon, XIcon, ArrowRightLeftIcon, CalendarIcon, DollarSignIcon
 } from 'lucide-react';
 import { showToast } from '../utils/toast';
+import { TableSkeleton, EmptyState, ConfirmDialog } from '../components/FeedbackStates';
 
 export function TripsPage() {
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -19,6 +20,9 @@ export function TripsPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  
+  // Custom confirm cancel state
+  const [cancelTripId, setCancelTripId] = useState<number | null>(null);
   
   // Create Trip Form Fields
   const [source, setSource] = useState('');
@@ -171,14 +175,20 @@ export function TripsPage() {
     }
   };
 
-  const handleCancel = async (id: number) => {
-    if (!window.confirm('Are you sure you want to cancel this trip?')) return;
+  const handleCancelClick = (id: number) => {
+    setCancelTripId(id);
+  };
+
+  const confirmCancel = async () => {
+    if (cancelTripId === null) return;
     try {
-      await tripService.cancel(id);
+      await tripService.cancel(cancelTripId);
       showToast('Trip cancelled successfully. Vehicle and driver set to Available.', 'success');
       fetchData();
     } catch (err: any) {
       showToast(err.response?.data?.detail || 'Failed to cancel trip.', 'error');
+    } finally {
+      setCancelTripId(null);
     }
   };
 
@@ -270,11 +280,8 @@ export function TripsPage() {
         {/* Trips Table */}
         <section className="mt-5 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           {loading ? (
-            <div className="grid min-h-[240px] place-items-center">
-              <div className="flex flex-col items-center gap-2">
-                <Loader2Icon className="h-8 w-8 animate-spin text-blue-600" />
-                <span className="text-sm text-slate-500">Loading trips...</span>
-              </div>
+            <div className="p-6">
+              <TableSkeleton />
             </div>
           ) : error ? (
             <div className="grid min-h-[240px] place-items-center p-6 text-center">
@@ -292,12 +299,14 @@ export function TripsPage() {
               </div>
             </div>
           ) : filteredTrips.length === 0 ? (
-            <div className="grid min-h-[240px] place-items-center p-6 text-center">
-              <div>
-                <ClipboardListIcon className="mx-auto h-8 w-8 text-slate-300" />
-                <h3 className="mt-2 text-sm font-semibold text-slate-800">No trips found</h3>
-                <p className="mt-1 text-xs text-slate-500">Try creating a trip or modifying filters.</p>
-              </div>
+            <div className="p-6">
+              <EmptyState
+                title="No trips found"
+                description="Plan a new transport route or adjust filters."
+                actionLabel="Plan trip"
+                onAction={openAddDialog}
+                icon={ClipboardListIcon}
+              />
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -367,7 +376,7 @@ export function TripsPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => t.id && handleCancel(t.id)}
+                                  onClick={() => t.id && handleCancelClick(t.id)}
                                   className="flex items-center gap-1 rounded bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
                                 >
                                   Cancel
@@ -386,7 +395,7 @@ export function TripsPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => t.id && handleCancel(t.id)}
+                                  onClick={() => t.id && handleCancelClick(t.id)}
                                   className="flex items-center gap-1 rounded bg-rose-50 px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-100"
                                 >
                                   <XCircleIcon className="h-3 w-3" />
@@ -671,7 +680,15 @@ export function TripsPage() {
             </div>
           </div>
         )}
-
+        
+        <ConfirmDialog
+          isOpen={cancelTripId !== null}
+          title="Cancel Trip?"
+          message="Are you sure you want to cancel this trip? The assigned vehicle and driver statuses will immediately return to Available."
+          confirmLabel="Cancel Trip"
+          onConfirm={confirmCancel}
+          onCancel={() => setCancelTripId(null)}
+        />
       </div>
     </main>
   );

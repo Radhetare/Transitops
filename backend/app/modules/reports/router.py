@@ -3,11 +3,11 @@ from sqlmodel import Session, select
 from typing import List, Dict, Any
 from app.db.session import get_session
 from app.db.models import Vehicle, Trip, FuelLog, Maintenance, Expense
-from app.modules.auth.dependencies import get_current_user
+from app.modules.auth.dependencies import get_current_user, require_admin_safety_or_finance
 import io
 import csv
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_admin_safety_or_finance)])
 
 @router.get("")
 def get_reports_data(

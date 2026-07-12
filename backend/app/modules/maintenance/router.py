@@ -5,9 +5,9 @@ from pydantic import BaseModel, Field
 from datetime import datetime
 from app.db.session import get_session
 from app.db.models import Maintenance, Vehicle
-from app.modules.auth.dependencies import get_current_user
+from app.modules.auth.dependencies import get_current_user, require_admin_manager_or_safety
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_admin_manager_or_safety)])
 
 class MaintenanceBase(BaseModel):
     vehicle_id: int

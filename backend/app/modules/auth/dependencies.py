@@ -59,3 +59,19 @@ def check_admin_role(
             detail="Not enough permissions"
         )
     return current_user
+
+def check_role(allowed_roles: list[str]):
+    def dependency(current_user: User = Depends(get_current_user)) -> User:
+        if current_user.role not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Role '{current_user.role}' is not authorized to access this resource."
+            )
+        return current_user
+    return dependency
+
+require_admin = check_role(["Admin"])
+require_admin_or_manager = check_role(["Admin", "Fleet Manager"])
+require_admin_manager_or_safety = check_role(["Admin", "Fleet Manager", "Safety Officer"])
+require_admin_or_finance = check_role(["Admin", "Financial Analyst"])
+require_admin_safety_or_finance = check_role(["Admin", "Safety Officer", "Financial Analyst"])

@@ -12,6 +12,7 @@ import {
   Settings2Icon,
   ChevronLeftIcon
 } from 'lucide-react';
+import { authService } from '../services/api';
 
 export type PageId =
   | 'Dashboard'
@@ -77,6 +78,23 @@ export function Sidebar({
   maintenanceCount = 0,
   onOpenSettings
 }: SidebarProps) {
+  const user = authService.getCurrentUser();
+  const role = user?.role || 'Admin';
+
+  const filteredNavigation = navigation.filter((item) => {
+    if (role === 'Admin') return true;
+    if (role === 'Fleet Manager') {
+      return ['Dashboard', 'Vehicles', 'Drivers', 'Trips', 'Maintenance'].includes(item.label);
+    }
+    if (role === 'Safety Officer') {
+      return ['Dashboard', 'Drivers', 'Maintenance', 'Reports'].includes(item.label);
+    }
+    if (role === 'Financial Analyst') {
+      return ['Dashboard', 'Fuel Logs', 'Expenses', 'Reports'].includes(item.label);
+    }
+    return item.label === 'Dashboard';
+  });
+
   return (
     <aside
       className={`${mobile ? 'flex h-[calc(100%-56px)] w-full' : 'hidden shrink-0 lg:flex'} flex-col border-r border-slate-200 bg-white px-3 py-5 transition-[width] duration-200 ${collapsed ? 'w-[76px]' : 'w-[244px]'}`}
@@ -111,7 +129,7 @@ export function Sidebar({
             Workspace
           </p>
         }
-        {navigation.map(({ label, icon: Icon }) => {
+        {filteredNavigation.map(({ label, icon: Icon }) => {
           const isActive = activePage === label;
           return (
             <button

@@ -5,6 +5,7 @@ import {
   AlertCircleIcon, XIcon, CalendarIcon, DollarSignIcon
 } from 'lucide-react';
 import { showToast } from '../utils/toast';
+import { TableSkeleton, EmptyState } from '../components/FeedbackStates';
 
 export function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -12,6 +13,7 @@ export function ExpensesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState('date-desc');
 
   // Dialog State
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -97,6 +99,20 @@ export function ExpensesPage() {
       exp.description.toLowerCase().includes(search.toLowerCase()) ||
       (veh && veh.registration_number.toLowerCase().includes(search.toLowerCase()))
     );
+  }).sort((a, b) => {
+    if (sortBy === 'date-desc') {
+      return new Date(b.date).getTime() - new Date(a.date).getTime();
+    }
+    if (sortBy === 'date-asc') {
+      return new Date(a.date).getTime() - new Date(b.date).getTime();
+    }
+    if (sortBy === 'amount-desc') {
+      return b.amount - a.amount;
+    }
+    if (sortBy === 'amount-asc') {
+      return a.amount - b.amount;
+    }
+    return 0;
   });
 
   return (
@@ -144,9 +160,9 @@ export function ExpensesPage() {
           </div>
         </div>
 
-        {/* Search */}
-        <div className="mt-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="relative max-w-md">
+        {/* Search & Sort */}
+        <div className="mt-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <div className="relative max-w-md flex-1">
             <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
@@ -156,16 +172,26 @@ export function ExpensesPage() {
               className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm outline-none placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
             />
           </div>
+          <div className="flex gap-2">
+            <select
+              aria-label="Sort expenses list"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 outline-none focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100"
+            >
+              <option value="date-desc">Newest First</option>
+              <option value="date-asc">Oldest First</option>
+              <option value="amount-desc">Amount (High to Low)</option>
+              <option value="amount-asc">Amount (Low to High)</option>
+            </select>
+          </div>
         </div>
 
         {/* Table */}
         <section className="mt-5 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           {loading ? (
-            <div className="grid min-h-[240px] place-items-center">
-              <div className="flex flex-col items-center gap-2">
-                <Loader2Icon className="h-8 w-8 animate-spin text-blue-600" />
-                <span className="text-sm text-slate-500">Loading expenses...</span>
-              </div>
+            <div className="p-6">
+              <TableSkeleton />
             </div>
           ) : error ? (
             <div className="grid min-h-[240px] place-items-center p-6 text-center">
@@ -183,12 +209,14 @@ export function ExpensesPage() {
               </div>
             </div>
           ) : filteredExpenses.length === 0 ? (
-            <div className="grid min-h-[240px] place-items-center p-6 text-center">
-              <div>
-                <ReceiptTextIcon className="mx-auto h-8 w-8 text-slate-300" />
-                <h3 className="mt-2 text-sm font-semibold text-slate-800">No expenses found</h3>
-                <p className="mt-1 text-xs text-slate-500">Record a fleet expense to monitor team spend.</p>
-              </div>
+            <div className="p-6">
+              <EmptyState
+                title="No expenses found"
+                description="Keep track of operational costs by logging your first expense receipt."
+                actionLabel="Log fleet expense"
+                onAction={openAddDialog}
+                icon={ReceiptTextIcon}
+              />
             </div>
           ) : (
             <div className="overflow-x-auto">

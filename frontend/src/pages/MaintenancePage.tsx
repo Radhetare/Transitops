@@ -5,6 +5,7 @@ import {
   AlertCircleIcon, XIcon, CalendarIcon, DollarSignIcon
 } from 'lucide-react';
 import { showToast } from '../utils/toast';
+import { TableSkeleton, EmptyState } from '../components/FeedbackStates';
 
 export function MaintenancePage() {
   const [maintenances, setMaintenances] = useState<Maintenance[]>([]);
@@ -239,11 +240,8 @@ export function MaintenancePage() {
         {/* Maintenance Logs List */}
         <section className="mt-5 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           {loading ? (
-            <div className="grid min-h-[240px] place-items-center">
-              <div className="flex flex-col items-center gap-2">
-                <Loader2Icon className="h-8 w-8 animate-spin text-blue-600" />
-                <span className="text-sm text-slate-500">Loading records...</span>
-              </div>
+            <div className="p-6">
+              <TableSkeleton />
             </div>
           ) : error ? (
             <div className="grid min-h-[240px] place-items-center p-6 text-center">
@@ -261,12 +259,14 @@ export function MaintenancePage() {
               </div>
             </div>
           ) : filteredMaint.length === 0 ? (
-            <div className="grid min-h-[240px] place-items-center p-6 text-center">
-              <div>
-                <WrenchIcon className="mx-auto h-8 w-8 text-slate-300" />
-                <h3 className="mt-2 text-sm font-semibold text-slate-800">No records found</h3>
-                <p className="mt-1 text-xs text-slate-500">Try scheduling a service or modifying search filters.</p>
-              </div>
+            <div className="p-6">
+              <EmptyState
+                title="No maintenance records found"
+                description="Schedule service alerts or maintenance tickets for your fleet vehicles."
+                actionLabel="Schedule maintenance"
+                onAction={openCreateDialog}
+                icon={WrenchIcon}
+              />
             </div>
           ) : (
             <div className="overflow-x-auto">

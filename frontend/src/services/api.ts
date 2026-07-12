@@ -276,6 +276,17 @@ export interface DashboardData {
     Expenses: number;
   };
   recent_trips: Array<Trip & { vehicle_reg: string; driver_name: string }>;
+  action_center?: {
+    expired_licenses_count: number;
+    vehicles_in_maintenance_count: number;
+    trips_awaiting_dispatch_count: number;
+    missing_fuel_logs_count: number;
+  };
+  activity_timeline?: Array<{
+    time: string;
+    message: string;
+    type: string;
+  }>;
 }
 
 export const dashboardService = {

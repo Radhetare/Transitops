@@ -5,6 +5,7 @@ import {
   Loader2Icon, AlertCircleIcon, XIcon, CheckCircle2Icon 
 } from 'lucide-react';
 import { showToast } from '../utils/toast';
+import { TableSkeleton, EmptyState, ConfirmDialog } from '../components/FeedbackStates';
 
 export function VehiclesPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -19,6 +20,9 @@ export function VehiclesPage() {
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  
+  // Custom confirm delete state
+  const [deleteVehicleId, setDeleteVehicleId] = useState<number | null>(null);
   
   // Form fields
   const [registrationNumber, setRegistrationNumber] = useState('');
@@ -73,14 +77,20 @@ export function VehiclesPage() {
     setIsDialogOpen(true);
   };
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm('Are you sure you want to delete this vehicle?')) return;
+  const handleDeleteClick = (id: number) => {
+    setDeleteVehicleId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (deleteVehicleId === null) return;
     try {
-      await vehicleService.delete(id);
+      await vehicleService.delete(deleteVehicleId);
       showToast('Vehicle deleted successfully!', 'success');
       fetchVehicles();
     } catch (err: any) {
       showToast(err.response?.data?.detail || 'Failed to delete vehicle.', 'error');
+    } finally {
+      setDeleteVehicleId(null);
     }
   };
 
@@ -122,7 +132,8 @@ export function VehiclesPage() {
     const matchesSearch = 
       v.registration_number.toLowerCase().includes(search.toLowerCase()) ||
       v.model.toLowerCase().includes(search.toLowerCase()) ||
-      v.vehicle_type.toLowerCase().includes(search.toLowerCase());
+      v.vehicle_type.toLowerCase().includes(search.toLowerCase()) ||
+      v.status.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter ? v.status === statusFilter : true;
     const matchesType = typeFilter ? v.vehicle_type === typeFilter : true;
     return matchesSearch && matchesStatus && matchesType;
@@ -242,11 +253,8 @@ export function VehiclesPage() {
         {/* Table */}
         <section className="mt-5 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           {loading ? (
-            <div className="grid min-h-[240px] place-items-center">
-              <div className="flex flex-col items-center gap-2">
-                <Loader2Icon className="h-8 w-8 animate-spin text-blue-600" />
-                <span className="text-sm text-slate-500">Loading vehicles...</span>
-              </div>
+            <div className="p-6">
+              <TableSkeleton />
             </div>
           ) : error ? (
             <div className="grid min-h-[240px] place-items-center p-6 text-center">
@@ -264,12 +272,14 @@ export function VehiclesPage() {
               </div>
             </div>
           ) : filteredVehicles.length === 0 ? (
-            <div className="grid min-h-[240px] place-items-center p-6 text-center">
-              <div>
-                <CarFrontIcon className="mx-auto h-8 w-8 text-slate-300" />
-                <h3 className="mt-2 text-sm font-semibold text-slate-800">No vehicles found</h3>
-                <p className="mt-1 text-xs text-slate-500">Try adjusting your filters or search terms.</p>
-              </div>
+            <div className="p-6">
+              <EmptyState
+                title="No vehicles found"
+                description="Get started by registering a transport vehicle or adjust filters."
+                actionLabel="Register vehicle"
+                onAction={openAddDialog}
+                icon={CarFrontIcon}
+              />
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -320,7 +330,7 @@ export function VehiclesPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => v.id && handleDelete(v.id)}
+                            onClick={() => v.id && handleDeleteClick(v.id)}
                             className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
                             title="Delete Vehicle"
                           >
@@ -492,7 +502,15 @@ export function VehiclesPage() {
             </div>
           </div>
         )}
-
+        
+        <ConfirmDialog 
+          isOpen={deleteVehicleId !== null} 
+          title="Delete Vehicle?" 
+          message="Are you sure you want to delete this vehicle? This action will permanently remove all associated maintenance logs, fuel logs, expenses, and trip assignments." 
+          confirmLabel="Delete Vehicle"
+          onConfirm={confirmDelete} 
+          onCancel={() => setDeleteVehicleId(null)} 
+        />
       </div>
     </main>
   );

@@ -6,28 +6,30 @@ from datetime import datetime, timedelta
 
 def seed_data():
     with Session(engine) as session:
-        # Check if users already exist
-        existing_user = session.exec(select(User)).first()
-        if existing_user:
-            return  # Already seeded
-
         # Seed Users
-        admin = User(
-            name="Admin User",
-            email="admin@transitops.com",
-            password_hash=get_password_hash("admin123"),
-            role="Admin"
-        )
-        manager = User(
-            name="Manager User",
-            email="manager@transitops.com",
-            password_hash=get_password_hash("manager123"),
-            role="Fleet Manager"
-        )
-        session.add(admin)
-        session.add(manager)
+        roles_users = [
+            ("Admin User", "admin@transitops.com", "admin123", "Admin"),
+            ("Manager User", "manager@transitops.com", "manager123", "Fleet Manager"),
+            ("Safety User", "safety@transitops.com", "safety123", "Safety Officer"),
+            ("Finance User", "finance@transitops.com", "finance123", "Financial Analyst")
+        ]
+        
+        for name, email, pwd, role in roles_users:
+            existing = session.exec(select(User).where(User.email == email)).first()
+            if not existing:
+                u = User(
+                    name=name,
+                    email=email,
+                    password_hash=get_password_hash(pwd),
+                    role=role
+                )
+                session.add(u)
+        session.commit()
 
         # Seed Vehicles
+        existing_vehicle = session.exec(select(Vehicle)).first()
+        if existing_vehicle:
+            return  # Rest of mock data already seeded
         vehicles = [
             Vehicle(registration_number="MH-12-PQ-1234", model="Tata Ace", vehicle_type="Mini Truck", max_load_capacity=850.0, odometer=12500.0, acquisition_cost=750000.0, status="Available"),
             Vehicle(registration_number="MH-12-RS-5678", model="Mahindra Bolero Pickup", vehicle_type="Pickup", max_load_capacity=1250.0, odometer=24000.0, acquisition_cost=900000.0, status="On Trip"),
