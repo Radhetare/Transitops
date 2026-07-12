@@ -4,6 +4,7 @@ import {
   CarFrontIcon, PlusIcon, SearchIcon, PencilIcon, Trash2Icon, 
   Loader2Icon, AlertCircleIcon, XIcon, CheckCircle2Icon 
 } from 'lucide-react';
+import { showToast } from '../utils/toast';
 
 export function VehiclesPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -76,9 +77,10 @@ export function VehiclesPage() {
     if (!window.confirm('Are you sure you want to delete this vehicle?')) return;
     try {
       await vehicleService.delete(id);
+      showToast('Vehicle deleted successfully!', 'success');
       fetchVehicles();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to delete vehicle.');
+      showToast(err.response?.data?.detail || 'Failed to delete vehicle.', 'error');
     }
   };
 
@@ -100,14 +102,17 @@ export function VehiclesPage() {
     try {
       if (editingVehicle && editingVehicle.id) {
         await vehicleService.update(editingVehicle.id, payload);
+        showToast('Vehicle details updated successfully!', 'success');
       } else {
         await vehicleService.create(payload);
+        showToast('New vehicle registered successfully!', 'success');
       }
       setIsDialogOpen(false);
       fetchVehicles();
     } catch (err: any) {
       console.error(err);
       setFormError(err.response?.data?.detail || 'Failed to save vehicle. Check input values.');
+      showToast('Failed to save vehicle. Please verify input fields.', 'error');
     } finally {
       setFormSubmitting(false);
     }

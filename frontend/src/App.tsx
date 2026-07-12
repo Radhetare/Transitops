@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { XIcon } from 'lucide-react';
 import { Sidebar, type PageId } from './components/Sidebar';
-import { TopBar } from './components/TopBar';
+import { TopBar, AlertItem } from './components/TopBar';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { VehiclesPage } from './pages/VehiclesPage';
@@ -12,6 +12,8 @@ import { FuelLogsPage } from './pages/FuelLogsPage';
 import { ExpensesPage } from './pages/ExpensesPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { authService, maintenanceService, driverService, vehicleService } from './services/api';
+import { ToastContainer } from './components/ToastContainer';
+import { SettingsDialog } from './components/SettingsDialog';
 
 export function App() {
   const [user, setUser] = useState<any>(null);
@@ -20,9 +22,10 @@ export function App() {
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [appReady, setAppReady] = useState(false);
 
-  // Dynamic badge and notification count states
+  // Settings & alerts states
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [maintenanceCount, setMaintenanceCount] = useState(0);
-  const [notificationCount, setNotificationCount] = useState(0);
+  const [alertsList, setAlertsList] = useState<AlertItem[]>([]);
 
   const isDriverLicenseExpired = (expiryStr: string) => {
     if (!expiryStr) return false;
@@ -50,19 +53,41 @@ export function App() {
       const activeMaint = maint.filter(m => m.status !== 'Completed').length;
       setMaintenanceCount(activeMaint);
 
-      // Calculate notification count (expired licenses, suspended drivers, retired/in-shop vehicles)
-      let alerts = 0;
+      // Compile alerts list (expired licenses, suspended drivers, retired/in-shop vehicles)
+      const newAlerts: AlertItem[] = [];
       drivers.forEach(d => {
-        if (isDriverLicenseExpired(d.license_expiry) || d.status === 'Suspended') {
-          alerts++;
+        if (isDriverLicenseExpired(d.license_expiry)) {
+          newAlerts.push({
+            id: `driver-exp-${d.id}`,
+            message: `Driver ${d.name}'s license is expired.`,
+            type: 'error'
+          });
+        }
+        if (d.status === 'Suspended') {
+          newAlerts.push({
+            id: `driver-susp-${d.id}`,
+            message: `Driver ${d.name} is Suspended.`,
+            type: 'warning'
+          });
         }
       });
       vehicles.forEach(v => {
-        if (v.status === 'In Shop' || v.status === 'Retired') {
-          alerts++;
+        if (v.status === 'In Shop') {
+          newAlerts.push({
+            id: `veh-shop-${v.id}`,
+            message: `Vehicle ${v.registration_number} is In Shop.`,
+            type: 'warning'
+          });
+        }
+        if (v.status === 'Retired') {
+          newAlerts.push({
+            id: `veh-ret-${v.id}`,
+            message: `Vehicle ${v.registration_number} is Retired.`,
+            type: 'error'
+          });
         }
       });
-      setNotificationCount(alerts);
+      setAlertsList(newAlerts);
     } catch (err) {
       console.error('Failed to load dynamic notification counts:', err);
     }
@@ -96,7 +121,8 @@ export function App() {
     setUser(null);
     setActivePage('Dashboard');
     setMaintenanceCount(0);
-    setNotificationCount(0);
+    setAlertsList([]);
+    setIsSettingsOpen(false);
   };
 
   if (!appReady) {
@@ -142,6 +168,7 @@ export function App() {
         onPageChange={handlePageChange}
         onToggle={() => setSidebarCollapsed((collapsed) => !collapsed)} 
         maintenanceCount={maintenanceCount}
+        onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
       {mobileNavigationOpen && (
@@ -179,6 +206,10 @@ export function App() {
               onPageChange={handlePageChange}
               onToggle={() => undefined} 
               maintenanceCount={maintenanceCount}
+              onOpenSettings={() => {
+                setMobileNavigationOpen(false);
+                setIsSettingsOpen(true);
+              }}
             />
           </div>
         </div>
@@ -189,11 +220,13 @@ export function App() {
           page={activePage}
           onOpenMobileNavigation={() => setMobileNavigationOpen(true)} 
           onLogout={handleLogout}
-          notificationCount={notificationCount}
+          alerts={alertsList}
         />
         
         {renderPage()}
       </div>
+      <ToastContainer />
+      <SettingsDialog isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
     </div>
   );
 }

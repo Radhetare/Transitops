@@ -4,6 +4,7 @@ import {
   ReceiptTextIcon, PlusIcon, SearchIcon, Loader2Icon, 
   AlertCircleIcon, XIcon, CalendarIcon, DollarSignIcon
 } from 'lucide-react';
+import { showToast } from '../utils/toast';
 
 export function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -77,11 +78,13 @@ export function ExpensesPage() {
 
     try {
       await expenseService.create(payload as any);
+      showToast('Expense log added successfully!', 'success');
       setIsDialogOpen(false);
       fetchData();
     } catch (err: any) {
       console.error(err);
       setFormError(err.response?.data?.detail || 'Failed to submit expense record.');
+      showToast('Failed to log expense. Please check input values.', 'error');
     } finally {
       setFormSubmitting(false);
     }

@@ -4,6 +4,7 @@ import {
   FileBarChartIcon, DownloadIcon, Loader2Icon, 
   AlertCircleIcon, ShieldCheckIcon, ShieldAlertIcon 
 } from 'lucide-react';
+import { showToast } from '../utils/toast';
 
 export function ReportsPage() {
   const [reports, setReports] = useState<ReportData[]>([]);
@@ -40,9 +41,10 @@ export function ReportsPage() {
       document.body.appendChild(link);
       link.click();
       link.parentNode?.removeChild(link);
+      showToast('Fleet reports exported to CSV successfully!', 'success');
     } catch (err) {
       console.error(err);
-      alert('Failed to export CSV report.');
+      showToast('Failed to export CSV report.', 'error');
     } finally {
       setExporting(false);
     }

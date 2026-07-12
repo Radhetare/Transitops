@@ -4,6 +4,7 @@ import {
   WrenchIcon, PlusIcon, SearchIcon, CheckCircle2Icon, Loader2Icon, 
   AlertCircleIcon, XIcon, CalendarIcon, DollarSignIcon
 } from 'lucide-react';
+import { showToast } from '../utils/toast';
 
 export function MaintenancePage() {
   const [maintenances, setMaintenances] = useState<Maintenance[]>([]);
@@ -87,11 +88,13 @@ export function MaintenancePage() {
 
     try {
       await maintenanceService.create(payload as any);
+      showToast('Maintenance service scheduled successfully! Vehicle status updated to In Shop.', 'success');
       setIsCreateOpen(false);
       fetchData();
     } catch (err: any) {
       console.error(err);
       setFormError(err.response?.data?.detail || 'Failed to schedule maintenance.');
+      showToast('Failed to schedule maintenance. Please verify inputs.', 'error');
     } finally {
       setFormSubmitting(false);
     }
@@ -117,11 +120,13 @@ export function MaintenancePage() {
         cost: Number(finalCost),
         end_date: endDate,
       });
+      showToast('Maintenance ticket closed and completed! Vehicle status set to Available.', 'success');
       setIsCompleteOpen(false);
       fetchData();
     } catch (err: any) {
       console.error(err);
       setFormError(err.response?.data?.detail || 'Failed to complete maintenance.');
+      showToast('Failed to complete maintenance. Please verify input fields.', 'error');
     } finally {
       setFormSubmitting(false);
     }

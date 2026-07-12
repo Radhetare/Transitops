@@ -4,6 +4,7 @@ import {
   UsersRoundIcon, PlusIcon, SearchIcon, PencilIcon, Trash2Icon, 
   Loader2Icon, AlertCircleIcon, XIcon, CheckCircle2Icon, ShieldAlertIcon 
 } from 'lucide-react';
+import { showToast } from '../utils/toast';
 
 export function DriversPage() {
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -75,9 +76,10 @@ export function DriversPage() {
     if (!window.confirm('Are you sure you want to delete this driver profile?')) return;
     try {
       await driverService.delete(id);
+      showToast('Driver profile deleted successfully!', 'success');
       fetchDrivers();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to delete driver.');
+      showToast(err.response?.data?.detail || 'Failed to delete driver.', 'error');
     }
   };
 
@@ -99,14 +101,17 @@ export function DriversPage() {
     try {
       if (editingDriver && editingDriver.id) {
         await driverService.update(editingDriver.id, payload);
+        showToast('Driver profile updated successfully!', 'success');
       } else {
         await driverService.create(payload);
+        showToast('Driver registered successfully!', 'success');
       }
       setIsDialogOpen(false);
       fetchDrivers();
     } catch (err: any) {
       console.error(err);
       setFormError(err.response?.data?.detail || 'Failed to save driver profile.');
+      showToast('Failed to save driver profile. Please verify input fields.', 'error');
     } finally {
       setFormSubmitting(false);
     }

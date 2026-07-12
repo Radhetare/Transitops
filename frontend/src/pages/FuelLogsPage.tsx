@@ -4,6 +4,7 @@ import {
   FuelIcon, PlusIcon, SearchIcon, Loader2Icon, 
   AlertCircleIcon, XIcon, CalendarIcon, DollarSignIcon
 } from 'lucide-react';
+import { showToast } from '../utils/toast';
 
 export function FuelLogsPage() {
   const [logs, setLogs] = useState<FuelLog[]>([]);
@@ -74,11 +75,13 @@ export function FuelLogsPage() {
 
     try {
       await fuelService.create(payload as any);
+      showToast('Fuel log added successfully!', 'success');
       setIsDialogOpen(false);
       fetchData();
     } catch (err: any) {
       console.error(err);
       setFormError(err.response?.data?.detail || 'Failed to submit fuel log.');
+      showToast('Failed to log fuel. Please check input values.', 'error');
     } finally {
       setFormSubmitting(false);
     }

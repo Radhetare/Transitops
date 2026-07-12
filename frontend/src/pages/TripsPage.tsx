@@ -4,6 +4,7 @@ import {
   ClipboardListIcon, PlusIcon, SearchIcon, PlayIcon, CheckCircle2Icon, XCircleIcon, 
   Loader2Icon, AlertCircleIcon, XIcon, ArrowRightLeftIcon, CalendarIcon, DollarSignIcon
 } from 'lucide-react';
+import { showToast } from '../utils/toast';
 
 export function TripsPage() {
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -109,11 +110,13 @@ export function TripsPage() {
 
     try {
       await tripService.create(payload as any);
+      showToast('Trip planned and saved as Draft!', 'success');
       setIsCreateOpen(false);
       fetchData();
     } catch (err: any) {
       console.error(err);
       setFormError(err.response?.data?.detail || 'Failed to create trip. Verify vehicle weight capacity.');
+      showToast('Failed to create trip. Please verify capacity limits.', 'error');
     } finally {
       setFormSubmitting(false);
     }
@@ -123,9 +126,10 @@ export function TripsPage() {
     if (!window.confirm('Dispatch this trip? The vehicle and driver status will be set to On Trip.')) return;
     try {
       await tripService.dispatch(id);
+      showToast('Trip dispatched successfully! Vehicle and driver are now On Trip.', 'success');
       fetchData();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to dispatch trip.');
+      showToast(err.response?.data?.detail || 'Failed to dispatch trip.', 'error');
     }
   };
 
@@ -155,11 +159,13 @@ export function TripsPage() {
 
     try {
       await tripService.complete(selectedTripId, payload);
+      showToast('Trip recorded as Completed successfully! Odometer and fuel logs updated.', 'success');
       setIsCompleteOpen(false);
       fetchData();
     } catch (err: any) {
       console.error(err);
       setFormError(err.response?.data?.detail || 'Failed to complete trip.');
+      showToast('Failed to complete trip. Please check inputs.', 'error');
     } finally {
       setFormSubmitting(false);
     }
@@ -169,9 +175,10 @@ export function TripsPage() {
     if (!window.confirm('Are you sure you want to cancel this trip?')) return;
     try {
       await tripService.cancel(id);
+      showToast('Trip cancelled successfully. Vehicle and driver set to Available.', 'success');
       fetchData();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to cancel trip.');
+      showToast(err.response?.data?.detail || 'Failed to cancel trip.', 'error');
     }
   };
 
