@@ -304,7 +304,7 @@ export function TripsPage() {
                 title="No trips found"
                 description="Plan a new transport route or adjust filters."
                 actionLabel="Plan trip"
-                onAction={openAddDialog}
+                onAction={openCreateDialog}
                 icon={ClipboardListIcon}
               />
             </div>

@@ -6,6 +6,21 @@ from datetime import datetime, timedelta
 
 def seed_data():
     with Session(engine) as session:
+        # Check if already seeded with rich dataset
+        total_veh_count = len(session.exec(select(Vehicle)).all())
+        if total_veh_count > 10:
+            return # Already seeded with rich data
+
+        # Truncate old basic records to prevent key duplicates during migration
+        session.query(Trip).delete()
+        session.query(FuelLog).delete()
+        session.query(Maintenance).delete()
+        session.query(Expense).delete()
+        session.query(Driver).delete()
+        session.query(Vehicle).delete()
+        session.query(User).delete()
+        session.commit()
+
         # Seed Users
         roles_users = [
             ("Admin User", "admin@transitops.com", "admin123", "Admin"),
@@ -15,127 +30,202 @@ def seed_data():
         ]
         
         for name, email, pwd, role in roles_users:
-            existing = session.exec(select(User).where(User.email == email)).first()
-            if not existing:
-                u = User(
-                    name=name,
-                    email=email,
-                    password_hash=get_password_hash(pwd),
-                    role=role
-                )
-                session.add(u)
+            u = User(
+                name=name,
+                email=email,
+                password_hash=get_password_hash(pwd),
+                role=role
+            )
+            session.add(u)
         session.commit()
 
-        # Seed Vehicles
-        existing_vehicle = session.exec(select(Vehicle)).first()
-        if existing_vehicle:
-            return  # Rest of mock data already seeded
-        vehicles = [
-            Vehicle(registration_number="MH-12-PQ-1234", model="Tata Ace", vehicle_type="Mini Truck", max_load_capacity=850.0, odometer=12500.0, acquisition_cost=750000.0, status="Available"),
-            Vehicle(registration_number="MH-12-RS-5678", model="Mahindra Bolero Pickup", vehicle_type="Pickup", max_load_capacity=1250.0, odometer=24000.0, acquisition_cost=900000.0, status="On Trip"),
-            Vehicle(registration_number="MH-12-TU-9012", model="Eicher Pro 2049", vehicle_type="Light Commercial Vehicle", max_load_capacity=3500.0, odometer=48000.0, acquisition_cost=1500000.0, status="In Shop"),
-            Vehicle(registration_number="MH-12-VW-3456", model="Ashok Leyland Dost", vehicle_type="Pickup", max_load_capacity=1500.0, odometer=5000.0, acquisition_cost=800000.0, status="Retired"),
-            Vehicle(registration_number="MH-12-XY-7890", model="BharatBenz 1917R", vehicle_type="Heavy Duty Truck", max_load_capacity=10500.0, odometer=85000.0, acquisition_cost=2800000.0, status="Available"),
-            Vehicle(registration_number="Van-05", model="Maruti Suzuki Eeco Cargo", vehicle_type="Van", max_load_capacity=500.0, odometer=3200.0, acquisition_cost=550000.0, status="Available")
+        # Seed Vehicles (25 records)
+        models_types = [
+            ("Tata Ace", "Mini Truck", 850.0, 750000.0),
+            ("Mahindra Bolero Pickup", "Pickup", 1250.0, 900000.0),
+            ("Eicher Pro 2049", "Light Commercial Vehicle", 3500.0, 1500000.0),
+            ("Ashok Leyland Dost", "Pickup", 1500.0, 800000.0),
+            ("BharatBenz 1917R", "Heavy Duty Truck", 10500.0, 2800000.0),
+            ("Maruti Suzuki Eeco Cargo", "Van", 500.0, 550000.0)
         ]
-        for v in vehicles:
-            session.add(v)
+        
+        vehicles = []
+        for i in range(1, 26):
+            model, v_type, cap, cost = models_types[i % len(models_types)]
+            reg = f"MH-12-PQ-{1000 + i}"
+            status = "Available"
+            if i in [2, 5, 8, 12, 18, 22]:
+                status = "On Trip"
+            elif i in [3, 10, 15]:
+                status = "In Shop"
+            elif i == 4:
+                status = "Retired"
+            
+            veh = Vehicle(
+                registration_number=reg,
+                model=model,
+                vehicle_type=v_type,
+                max_load_capacity=cap,
+                odometer=float(1200 * i + 80),
+                acquisition_cost=cost,
+                status=status
+            )
+            session.add(veh)
+            vehicles.append(veh)
         session.commit()
 
-        # Seed Drivers
-        drivers = [
-            Driver(name="Alex Kumar", license_number="DL-1420200012345", license_category="HEAVY", license_expiry="2028-12-31", contact_number="+919876543210", safety_score=95.0, status="Available"),
-            Driver(name="John Doe", license_number="DL-1420210054321", license_category="LIGHT", license_expiry="2027-06-15", contact_number="+919876543211", safety_score=88.0, status="On Trip"),
-            Driver(name="Rahul Sharma", license_number="DL-1420190098765", license_category="HEAVY", license_expiry="2025-03-20", contact_number="+919876543212", safety_score=92.0, status="Off Duty"),  # expired license in 2026? Current date is 2026-07-12, so this license is expired!
-            Driver(name="Vikram Singh", license_number="DL-1420220024680", license_category="HEAVY", license_expiry="2029-01-01", contact_number="+919876543213", safety_score=78.0, status="Suspended"),
-            Driver(name="Michael Smith", license_number="DL-1420230013579", license_category="LIGHT", license_expiry="2030-05-10", contact_number="+919876543214", safety_score=90.0, status="Available")
+        # Seed Drivers (18 records)
+        names = [
+            "Alex Kumar", "John Doe", "Rahul Sharma", "Vikram Singh", "Michael Smith", 
+            "Aman Verma", "Suresh Patel", "Priya Nair", "Amit Mishra", "Karan Johar", 
+            "Vijay Mallya", "Rajesh Gupta", "Sunil Dutt", "Anil Kapoor", "Sanjay Dutt",
+            "Dev Anand", "Dilip Kumar", "Raj Kapoor"
         ]
-        for d in drivers:
-            session.add(d)
+        
+        drivers = []
+        for i in range(len(names)):
+            name = names[i]
+            category = "HEAVY" if i % 2 == 0 else "LIGHT"
+            expiry = "2025-03-20" if i == 2 else f"202{7 + (i % 4)}-06-15"
+            status = "Available"
+            if i in [1, 5, 8, 12, 17]:
+                status = "On Trip"
+            elif i == 3:
+                status = "Suspended"
+            elif i in [2, 10]:
+                status = "Off Duty"
+                
+            drv = Driver(
+                name=name,
+                license_number=f"DL-14202{1000 + i}",
+                license_category=category,
+                license_expiry=expiry,
+                contact_number=f"+919876543{200 + i}",
+                safety_score=float(75 + (i * 1.3) % 25),
+                status=status
+            )
+            session.add(drv)
+            drivers.append(drv)
         session.commit()
 
-        # Refresh vehicles/drivers to get their IDs
-        # MH-12-RS-5678 is On Trip -> Let's assign John Doe (On Trip) to a dispatched trip
-        v_on_trip = session.exec(select(Vehicle).where(Vehicle.registration_number == "MH-12-RS-5678")).one()
-        d_on_trip = session.exec(select(Driver).where(Driver.name == "John Doe")).one()
-        v_available = session.exec(select(Vehicle).where(Vehicle.registration_number == "MH-12-PQ-1234")).one()
-        d_available = session.exec(select(Driver).where(Driver.name == "Alex Kumar")).one()
-        v_in_shop = session.exec(select(Vehicle).where(Vehicle.registration_number == "MH-12-TU-9012")).one()
+        # Refresh objects to fetch generated SQLite primary key IDs
+        db_vehicles = session.exec(select(Vehicle)).all()
+        db_drivers = session.exec(select(Driver)).all()
 
-        # Seed Trips
-        trips = [
-            # Dispatched Trip
-            Trip(
-                source="Mumbai Warehouse",
-                destination="Pune Distribution Center",
-                vehicle_id=v_on_trip.id,
-                driver_id=d_on_trip.id,
-                cargo_weight=1100.0,
-                planned_distance=150.0,
+        veh_available = [v for v in db_vehicles if v.status == "Available"]
+        veh_on_trip = [v for v in db_vehicles if v.status == "On Trip"]
+        drv_available = [d for d in db_drivers if d.status == "Available"]
+        drv_on_trip = [d for d in db_drivers if d.status == "On Trip"]
+
+        # Seed Trips (generate 32 trips)
+        routes = [
+            ("Mumbai Warehouse", "Pune DC", 150.0, 15000.0),
+            ("Delhi NCR DC", "Jaipur Hub", 270.0, 25000.0),
+            ("Bangalore Depot", "Chennai Outlet", 350.0, 32000.0),
+            ("Hyderabad Depot", "Vijayawada DC", 280.0, 26000.0),
+            ("Kolkata Warehouse", "Patna DC", 580.0, 48000.0),
+            ("Ahmedabad Depot", "Surat Hub", 260.0, 22000.0),
+            ("Bhopal Hub", "Indore DC", 190.0, 18000.0),
+            ("Lucknow Depot", "Kanpur DC", 80.0, 8000.0)
+        ]
+
+        # First, match On Trip vehicles/drivers with Dispatched trips
+        for idx, (veh, drv) in enumerate(zip(veh_on_trip, drv_on_trip)):
+            src, dest, dist, rev = routes[idx % len(routes)]
+            trip = Trip(
+                source=src,
+                destination=dest,
+                vehicle_id=veh.id,
+                driver_id=drv.id,
+                cargo_weight=float(veh.max_load_capacity - 100),
+                planned_distance=dist,
                 status="Dispatched",
-                start_time=(datetime.now() - timedelta(hours=3)).isoformat()
-            ),
-            # Completed Trip
-            Trip(
-                source="Delhi NCR Hub",
-                destination="Jaipur Outlet",
-                vehicle_id=v_available.id,
-                driver_id=d_available.id,
-                cargo_weight=800.0,
-                planned_distance=270.0,
-                actual_distance=275.0,
-                revenue=25000.0,
-                status="Completed",
-                start_time=(datetime.now() - timedelta(days=2, hours=6)).isoformat(),
-                end_time=(datetime.now() - timedelta(days=2)).isoformat()
+                start_time=(datetime.now() - timedelta(hours=idx + 1)).isoformat()
             )
-        ]
-        for t in trips:
-            session.add(t)
-        session.commit()
+            session.add(trip)
 
-        # Seed Maintenance
-        maintenances = [
-            # In Shop Vehicle Maintenance
-            Maintenance(
-                vehicle_id=v_in_shop.id,
-                title="Engine Overhaul & Brake Replacement",
-                description="Engine check due to heavy oil consumption, replacing front brake pads.",
-                cost=45000.0,
-                start_date=(datetime.now() - timedelta(days=3)).strftime("%Y-%m-%d"),
-                status="In Progress"
-            ),
-            # Completed Maintenance
-            Maintenance(
-                vehicle_id=v_available.id,
-                title="Routine 10k Service",
-                description="Oil change, oil filter replacement, and general inspection.",
-                cost=5500.0,
-                start_date=(datetime.now() - timedelta(days=15)).strftime("%Y-%m-%d"),
-                end_date=(datetime.now() - timedelta(days=14)).strftime("%Y-%m-%d"),
-                status="Completed"
+        # Fill with Completed and Draft Trips
+        for i in range(1, 28):
+            src, dest, dist, rev = routes[(i + 2) % len(routes)]
+            # Pick random available vehicles/drivers
+            v = veh_available[i % len(veh_available)]
+            d = drv_available[i % len(drv_available)]
+            
+            status = "Completed"
+            actual_dist = dist + 5.0
+            end_time = (datetime.now() - timedelta(days=i)).isoformat()
+            if i in [3, 7, 15]:
+                status = "Draft"
+                actual_dist = None
+                end_time = None
+                
+            trip = Trip(
+                source=src,
+                destination=dest,
+                vehicle_id=v.id,
+                driver_id=d.id,
+                cargo_weight=float(v.max_load_capacity - 150),
+                planned_distance=dist,
+                actual_distance=actual_dist,
+                revenue=rev if status == "Completed" else 0.0,
+                status=status,
+                start_time=(datetime.now() - timedelta(days=i, hours=4)).isoformat(),
+                end_time=end_time
             )
-        ]
-        for m in maintenances:
-            session.add(m)
+            session.add(trip)
         session.commit()
 
-        # Seed Fuel Logs
-        fuel_logs = [
-            FuelLog(vehicle_id=v_available.id, liters=40.0, cost=4000.0, date=(datetime.now() - timedelta(days=15)).strftime("%Y-%m-%d")),
-            FuelLog(vehicle_id=v_available.id, liters=45.0, cost=4500.0, date=(datetime.now() - timedelta(days=2)).strftime("%Y-%m-%d")),
-            FuelLog(vehicle_id=v_on_trip.id, liters=60.0, cost=6000.0, date=(datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d"))
-        ]
-        for f in fuel_logs:
-            session.add(f)
+        # Seed Fuel Logs (56 records)
+        for i in range(1, 57):
+            v = db_vehicles[i % len(db_vehicles)]
+            liters = float(40.0 + (i % 30))
+            cost = liters * 98.0
+            date = (datetime.now() - timedelta(days=i % 45)).strftime("%Y-%m-%d")
+            
+            log = FuelLog(
+                vehicle_id=v.id,
+                liters=liters,
+                cost=cost,
+                date=date
+            )
+            session.add(log)
         session.commit()
 
-        # Seed Expenses
-        expenses = [
-            Expense(vehicle_id=v_available.id, category="Toll", amount=450.0, description="Mumbai-Pune Expressway toll", date=(datetime.now() - timedelta(days=2)).strftime("%Y-%m-%d")),
-            Expense(vehicle_id=v_on_trip.id, category="Toll", amount=350.0, description="Highway octroi and toll", date=(datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")),
-            Expense(vehicle_id=v_available.id, category="Permit", amount=2500.0, description="Annual state goods carrier permit", date=(datetime.now() - timedelta(days=10)).strftime("%Y-%m-%d"))
+        # Seed Maintenance Records (21 records)
+        titles = [
+            "Routine 10k Servicing", "Brake Pad Replacement", "Tire Rotation & Alignment",
+            "Suspension Tune-up", "Air Filter & AC Overhaul", "Engine Valve Calibration"
         ]
-        for e in expenses:
-            session.add(e)
+        for i in range(1, 22):
+            v = db_vehicles[i % len(db_vehicles)]
+            status = "Completed"
+            end_date = (datetime.now() - timedelta(days=i * 2)).strftime("%Y-%m-%d")
+            if v.status == "In Shop" and i in [3, 10, 15]:
+                status = "In Progress"
+                end_date = None
+                
+            maint = Maintenance(
+                vehicle_id=v.id,
+                title=titles[i % len(titles)],
+                description=f"Standard preventive checkup log index {i}.",
+                cost=float(3500 + (i % 5) * 1200),
+                start_date=(datetime.now() - timedelta(days=i * 2 + 1)).strftime("%Y-%m-%d"),
+                end_date=end_date,
+                status=status
+            )
+            session.add(maint)
+        session.commit()
+
+        # Seed Expenses (42 records)
+        categories = ["Toll", "Permit", "Challan", "Parking", "Cleaning"]
+        for i in range(1, 43):
+            v = db_vehicles[i % len(db_vehicles)]
+            exp = Expense(
+                vehicle_id=v.id,
+                category=categories[i % len(categories)],
+                amount=float(250 + (i % 10) * 150),
+                description=f"Highway operation log charge index {i}.",
+                date=(datetime.now() - timedelta(days=i % 30)).strftime("%Y-%m-%d")
+            )
+            session.add(exp)
         session.commit()

@@ -11,14 +11,16 @@ import { MaintenancePage } from './pages/MaintenancePage';
 import { FuelLogsPage } from './pages/FuelLogsPage';
 import { ExpensesPage } from './pages/ExpensesPage';
 import { ReportsPage } from './pages/ReportsPage';
-import { authService, maintenanceService, driverService, vehicleService } from './services/api';
+import { authService, maintenanceService, driverService, vehicleService, tripService, fuelService, expenseService } from './services/api';
 import { ToastContainer } from './components/ToastContainer';
 import { SettingsDialog } from './components/SettingsDialog';
 
 export function App() {
   const [user, setUser] = useState<any>(null);
   const [activePage, setActivePage] = useState<PageId>('Dashboard');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    return localStorage.getItem('transitops_compact_sidebar') === 'true';
+  });
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [appReady, setAppReady] = useState(false);
 
@@ -26,6 +28,28 @@ export function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [maintenanceCount, setMaintenanceCount] = useState(0);
   const [alertsList, setAlertsList] = useState<AlertItem[]>([]);
+
+  const [theme, setTheme] = useState(() => localStorage.getItem('transitops_theme') || 'light');
+  const [refreshInterval, setRefreshInterval] = useState(() => localStorage.getItem('transitops_refresh_interval') || '10s');
+  const [notificationsEnabled, setNotificationsEnabled] = useState(() => localStorage.getItem('transitops_notifications_enabled') !== 'false');
+
+  // Handle dark mode style toggle based on theme setting
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else if (theme === 'light') {
+      root.classList.remove('dark');
+    } else {
+      // system theme
+      const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (systemDark) {
+        root.classList.add('dark');
+      } else {
+        root.classList.remove('dark');
+      }
+    }
+  }, [theme]);
 
   const isDriverLicenseExpired = (expiryStr: string) => {
     if (!expiryStr) return false;
@@ -43,51 +67,154 @@ export function App() {
       const token = localStorage.getItem('transitops_token');
       if (!token) return;
 
-      const [maint, drivers, vehicles] = await Promise.all([
-        maintenanceService.getAll(),
-        driverService.getAll(),
-        vehicleService.getAll()
+      const [maint, drivers, vehicles, trips, fuel, expenses] = await Promise.all([
+        maintenanceService.getAll().catch(err => {
+          if (err.response && err.response.status === 403) return [];
+          throw err;
+        }),
+        driverService.getAll().catch(err => {
+          if (err.response && err.response.status === 403) return [];
+          throw err;
+        }),
+        vehicleService.getAll().catch(err => {
+          if (err.response && err.response.status === 403) return [];
+          throw err;
+        }),
+        tripService.getAll().catch(err => {
+          if (err.response && err.response.status === 403) return [];
+          throw err;
+        }),
+        fuelService.getAll().catch(err => {
+          if (err.response && err.response.status === 403) return [];
+          throw err;
+        }),
+        expenseService.getAll().catch(err => {
+          if (err.response && err.response.status === 403) return [];
+          throw err;
+        })
       ]);
 
       // Calculate active maintenance (not completed)
       const activeMaint = maint.filter(m => m.status !== 'Completed').length;
       setMaintenanceCount(activeMaint);
 
-      // Compile alerts list (expired licenses, suspended drivers, retired/in-shop vehicles)
-      const newAlerts: AlertItem[] = [];
+      // Compile alerts list (expired licenses, suspended drivers, retired/in-shop vehicles, recent activity)
+      const newAlerts: Array<AlertItem & { timestamp?: Date }> = [];
+      
+      // 1. Driver Compliance
       drivers.forEach(d => {
         if (isDriverLicenseExpired(d.license_expiry)) {
           newAlerts.push({
             id: `driver-exp-${d.id}`,
-            message: `Driver ${d.name}'s license is expired.`,
-            type: 'error'
+            message: `Compliance: Driver ${d.name}'s license is expired.`,
+            type: 'error',
+            timestamp: new Date(d.license_expiry)
           });
+        } else {
+          try {
+            const expiry = new Date(d.license_expiry);
+            const diff = expiry.getTime() - new Date().getTime();
+            const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+            if (days > 0 && days <= 30) {
+              newAlerts.push({
+                id: `driver-soon-${d.id}`,
+                message: `Compliance: Driver ${d.name}'s license expires in ${days} days.`,
+                type: 'warning',
+                timestamp: expiry
+              });
+            }
+          } catch {}
         }
         if (d.status === 'Suspended') {
           newAlerts.push({
             id: `driver-susp-${d.id}`,
-            message: `Driver ${d.name} is Suspended.`,
-            type: 'warning'
+            message: `Compliance: Driver ${d.name} status is Suspended.`,
+            type: 'warning',
+            timestamp: new Date()
           });
         }
       });
+
+      // 2. Vehicle Maintenance
       vehicles.forEach(v => {
         if (v.status === 'In Shop') {
           newAlerts.push({
             id: `veh-shop-${v.id}`,
-            message: `Vehicle ${v.registration_number} is In Shop.`,
-            type: 'warning'
+            message: `Maintenance: Vehicle ${v.registration_number} entered service shop.`,
+            type: 'warning',
+            timestamp: new Date()
           });
         }
         if (v.status === 'Retired') {
           newAlerts.push({
             id: `veh-ret-${v.id}`,
-            message: `Vehicle ${v.registration_number} is Retired.`,
-            type: 'error'
+            message: `Compliance: Vehicle ${v.registration_number} is Retired.`,
+            type: 'error',
+            timestamp: new Date()
+          });
+        }
+        if (v.odometer > 25000 && v.status !== 'Retired') {
+          newAlerts.push({
+            id: `veh-odo-${v.id}`,
+            message: `Maintenance: Vehicle ${v.registration_number} mileage is high (${v.odometer.toLocaleString()} km).`,
+            type: 'warning',
+            timestamp: new Date()
           });
         }
       });
-      setAlertsList(newAlerts);
+
+      // 3. Recent Trips (latest 3)
+      const sortedTrips = [...trips].sort((a, b) => (b.id || 0) - (a.id || 0)).slice(0, 3);
+      sortedTrips.forEach(t => {
+        const vReg = vehicles.find(v => v.id === t.vehicle_id)?.registration_number || `ID ${t.vehicle_id}`;
+        if (t.status === 'Completed') {
+          newAlerts.push({
+            id: `trip-comp-${t.id}`,
+            message: `Ops: Trip TRP-${t.id} to ${t.destination} has been Completed.`,
+            type: 'warning',
+            timestamp: t.end_time ? new Date(t.end_time) : new Date()
+          });
+        } else if (t.status === 'Dispatched') {
+          newAlerts.push({
+            id: `trip-disp-${t.id}`,
+            message: `Ops: Trip TRP-${t.id} Dispatched using vehicle ${vReg}.`,
+            type: 'warning',
+            timestamp: t.start_time ? new Date(t.start_time) : new Date()
+          });
+        }
+      });
+
+      // 4. Recent Fuel Logs (latest 2)
+      const sortedFuel = [...fuel].sort((a, b) => (b.id || 0) - (a.id || 0)).slice(0, 2);
+      sortedFuel.forEach(f => {
+        const vReg = vehicles.find(v => v.id === f.vehicle_id)?.registration_number || `ID ${f.vehicle_id}`;
+        newAlerts.push({
+          id: `fuel-log-${f.id}`,
+          message: `Fuel: ${f.liters}L purchase logged for ${vReg}.`,
+          type: 'warning',
+          timestamp: new Date(f.date)
+        });
+      });
+
+      // 5. Recent Expenses (latest 2)
+      const sortedExp = [...expenses].sort((a, b) => (b.id || 0) - (a.id || 0)).slice(0, 2);
+      sortedExp.forEach(e => {
+        const vReg = vehicles.find(v => v.id === e.vehicle_id)?.registration_number || `ID ${e.vehicle_id}`;
+        newAlerts.push({
+          id: `exp-log-${e.id}`,
+          message: `Expense: INR ${e.amount} (${e.category}) logged for ${vReg}.`,
+          type: 'warning',
+          timestamp: new Date(e.date)
+        });
+      });
+
+      // Sort all by timestamp descending and slice to 10
+      const finalAlerts = newAlerts
+        .sort((a, b) => (b.timestamp?.getTime() || 0) - (a.timestamp?.getTime() || 0))
+        .map(({ id, message, type }) => ({ id, message, type }))
+        .slice(0, 10);
+
+      setAlertsList(finalAlerts);
     } catch (err) {
       console.error('Failed to load dynamic notification counts:', err);
     }
@@ -104,12 +231,29 @@ export function App() {
     setAppReady(true);
   }, []);
 
-  // Fetch count updates whenever activePage changes or user signs in
+  // Fetch count updates whenever activePage changes or user signs in, and respect auto refresh settings
   useEffect(() => {
-    if (user) {
+    if (!user) return;
+    fetchAlertCounts();
+
+    if (refreshInterval === 'manual') return;
+
+    const ms = refreshInterval === '30s' ? 30000 : (refreshInterval === '1m' ? 60000 : 10000);
+    const refreshTimer = setInterval(() => {
       fetchAlertCounts();
-    }
-  }, [user, activePage]);
+    }, ms);
+
+    return () => {
+      clearInterval(refreshTimer);
+    };
+  }, [user, activePage, refreshInterval]);
+
+  const handleSettingsSave = () => {
+    setTheme(localStorage.getItem('transitops_theme') || 'light');
+    setRefreshInterval(localStorage.getItem('transitops_refresh_interval') || '10s');
+    setSidebarCollapsed(localStorage.getItem('transitops_compact_sidebar') === 'true');
+    setNotificationsEnabled(localStorage.getItem('transitops_notifications_enabled') !== 'false');
+  };
 
   const handlePageChange = (page: PageId) => {
     setActivePage(page);
@@ -140,7 +284,7 @@ export function App() {
   const renderPage = () => {
     switch (activePage) {
       case 'Dashboard':
-        return <DashboardPage onNavigate={setActivePage} />;
+        return <DashboardPage onNavigate={setActivePage} refreshInterval={refreshInterval} />;
       case 'Vehicles':
         return <VehiclesPage />;
       case 'Drivers':
@@ -156,7 +300,7 @@ export function App() {
       case 'Reports':
         return <ReportsPage />;
       default:
-        return <DashboardPage />;
+        return <DashboardPage onNavigate={setActivePage} refreshInterval={refreshInterval} />;
     }
   };
 
@@ -166,7 +310,11 @@ export function App() {
         activePage={activePage}
         collapsed={sidebarCollapsed}
         onPageChange={handlePageChange}
-        onToggle={() => setSidebarCollapsed((collapsed) => !collapsed)} 
+        onToggle={() => setSidebarCollapsed((collapsed) => {
+          const next = !collapsed;
+          localStorage.setItem('transitops_compact_sidebar', String(next));
+          return next;
+        })} 
         maintenanceCount={maintenanceCount}
         onOpenSettings={() => setIsSettingsOpen(true)}
       />
@@ -220,13 +368,13 @@ export function App() {
           page={activePage}
           onOpenMobileNavigation={() => setMobileNavigationOpen(true)} 
           onLogout={handleLogout}
-          alerts={alertsList}
+          alerts={notificationsEnabled ? alertsList : []}
         />
         
         {renderPage()}
       </div>
       <ToastContainer />
-      <SettingsDialog isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+      <SettingsDialog isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} onSaveSettings={handleSettingsSave} />
     </div>
   );
 }

@@ -25,3 +25,81 @@
     font: inherit;
   }
 }
+
+/* Dark Mode Core Theme Overrides */
+html.dark {
+  background-color: #0f172a !important;
+}
+
+html.dark body, 
+html.dark main, 
+html.dark #root {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+}
+
+html.dark header, 
+html.dark aside, 
+html.dark .bg-white,
+html.dark .bg-white\/80 {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+html.dark .text-slate-900, 
+html.dark .text-slate-950, 
+html.dark .text-slate-800,
+html.dark .text-slate-700 {
+  color: #f8fafc !important;
+}
+
+html.dark .text-slate-600, 
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+html.dark .border-slate-200, 
+html.dark .border-slate-100 {
+  border-color: #334155 !important;
+}
+
+html.dark .bg-slate-50, 
+html.dark .bg-slate-50\/50, 
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-100 {
+  background-color: #0f172a !important;
+}
+
+html.dark input, 
+html.dark select, 
+html.dark textarea {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+html.dark input::placeholder {
+  color: #475569 !important;
+}
+
+/* Fix chart containers and popups in dark mode */
+html.dark .recharts-default-tooltip {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+/* Sidebar and dialog text override adjustments */
+html.dark aside span, 
+html.dark aside button {
+  color: #f8fafc !important;
+}
+
+html.dark aside .bg-slate-100 {
+  background-color: #0f172a !important;
+}
+
+html.dark .shadow-sm {
+  box-shadow: none !important;
+}

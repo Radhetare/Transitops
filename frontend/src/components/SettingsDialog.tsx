@@ -6,19 +6,35 @@ import { showToast } from '../utils/toast';
 interface SettingsDialogProps {
   isOpen: boolean;
   onClose: () => void;
+  onSaveSettings: () => void;
 }
 
-export function SettingsDialog({ isOpen, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ isOpen, onClose, onSaveSettings }: SettingsDialogProps) {
   const user = authService.getCurrentUser();
+
+  const [localTheme, setLocalTheme] = React.useState(() => localStorage.getItem('transitops_theme') || 'light');
+  const [localRefreshInterval, setLocalRefreshInterval] = React.useState(() => localStorage.getItem('transitops_refresh_interval') || '10s');
+  const [localCompactSidebar, setLocalCompactSidebar] = React.useState(() => localStorage.getItem('transitops_compact_sidebar') === 'true');
+  const [localNotificationsEnabled, setLocalNotificationsEnabled] = React.useState(() => localStorage.getItem('transitops_notifications_enabled') !== 'false');
   
   if (!isOpen) return null;
 
   const handleResetPreferences = () => {
+    setLocalTheme('light');
+    setLocalRefreshInterval('10s');
+    setLocalCompactSidebar(false);
+    setLocalNotificationsEnabled(true);
     showToast('App preferences restored to default!', 'success');
   };
 
   const handleSave = () => {
+    localStorage.setItem('transitops_theme', localTheme);
+    localStorage.setItem('transitops_refresh_interval', localRefreshInterval);
+    localStorage.setItem('transitops_compact_sidebar', String(localCompactSidebar));
+    localStorage.setItem('transitops_notifications_enabled', String(localNotificationsEnabled));
+    
     showToast('Settings saved successfully!', 'success');
+    onSaveSettings();
     onClose();
   };
 
@@ -80,13 +96,28 @@ export function SettingsDialog({ isOpen, onClose }: SettingsDialogProps) {
                 <p className="text-[10px] text-slate-500">Toggle light, dark or system aesthetics</p>
               </div>
               <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
-                <button type="button" className="rounded-md bg-white p-1 text-slate-800 shadow-sm transition" title="Light mode">
+                <button
+                  type="button"
+                  className={`rounded-md p-1 transition ${localTheme === 'light' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-800'}`}
+                  title="Light mode"
+                  onClick={() => setLocalTheme('light')}
+                >
                   <SunIcon className="h-3.5 w-3.5" />
                 </button>
-                <button type="button" className="rounded-md p-1 text-slate-400 hover:text-slate-800 transition" title="Dark mode">
+                <button
+                  type="button"
+                  className={`rounded-md p-1 transition ${localTheme === 'dark' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-800'}`}
+                  title="Dark mode"
+                  onClick={() => setLocalTheme('dark')}
+                >
                   <MoonIcon className="h-3.5 w-3.5" />
                 </button>
-                <button type="button" className="rounded-md p-1 text-slate-400 hover:text-slate-800 transition" title="System settings">
+                <button
+                  type="button"
+                  className={`rounded-md p-1 transition ${localTheme === 'system' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-800'}`}
+                  title="System settings"
+                  onClick={() => setLocalTheme('system')}
+                >
                   <LaptopIcon className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -101,7 +132,8 @@ export function SettingsDialog({ isOpen, onClose }: SettingsDialogProps) {
               <select 
                 aria-label="Select auto refresh interval"
                 className="h-8 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-medium text-slate-700 outline-none focus:border-blue-500 focus:bg-white"
-                defaultValue="10s"
+                value={localRefreshInterval}
+                onChange={(e) => setLocalRefreshInterval(e.target.value)}
               >
                 <option value="10s">Every 10 seconds</option>
                 <option value="30s">Every 30 seconds</option>
@@ -117,7 +149,12 @@ export function SettingsDialog({ isOpen, onClose }: SettingsDialogProps) {
                 <p className="text-[10px] text-slate-500">Collapse sidebar list automatically on load</p>
               </div>
               <label className="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" className="sr-only peer" />
+                <input
+                  type="checkbox"
+                  className="sr-only peer"
+                  checked={localCompactSidebar}
+                  onChange={(e) => setLocalCompactSidebar(e.target.checked)}
+                />
                 <div className="w-8 h-4.5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-350 after:border after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-blue-600"></div>
               </label>
             </div>
@@ -129,7 +166,12 @@ export function SettingsDialog({ isOpen, onClose }: SettingsDialogProps) {
                 <p className="text-[10px] text-slate-500">Push status alerts directly to in-app bell dropdown</p>
               </div>
               <label className="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" defaultChecked className="sr-only peer" />
+                <input
+                  type="checkbox"
+                  className="sr-only peer"
+                  checked={localNotificationsEnabled}
+                  onChange={(e) => setLocalNotificationsEnabled(e.target.checked)}
+                />
                 <div className="w-8 h-4.5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-350 after:border after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-blue-600"></div>
               </label>
             </div>

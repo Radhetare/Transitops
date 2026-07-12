@@ -6,7 +6,7 @@ from app.db.session import get_session
 from app.db.models import Vehicle
 from app.modules.auth.dependencies import get_current_user, require_admin_or_manager
 
-router = APIRouter(dependencies=[Depends(require_admin_or_manager)])
+router = APIRouter()
 
 class VehicleBase(BaseModel):
     registration_number: str
@@ -50,7 +50,7 @@ def get_vehicle(
         )
     return vehicle
 
-@router.post("", response_model=Vehicle, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=Vehicle, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin_or_manager)])
 def create_vehicle(
     vehicle_in: VehicleCreate,
     session: Session = Depends(get_session),
@@ -78,7 +78,7 @@ def create_vehicle(
     session.refresh(db_vehicle)
     return db_vehicle
 
-@router.put("/{id}", response_model=Vehicle)
+@router.put("/{id}", response_model=Vehicle, dependencies=[Depends(require_admin_or_manager)])
 def update_vehicle(
     id: int,
     vehicle_in: VehicleUpdate,
@@ -122,7 +122,7 @@ def update_vehicle(
     session.refresh(db_vehicle)
     return db_vehicle
 
-@router.delete("/{id}")
+@router.delete("/{id}", dependencies=[Depends(require_admin_or_manager)])
 def delete_vehicle(
     id: int,
     session: Session = Depends(get_session),

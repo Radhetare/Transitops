@@ -13,6 +13,7 @@ import { dashboardService, vehicleService, driverService, DashboardData, Vehicle
 
 interface DashboardPageProps {
   onNavigate?: (page: any) => void;
+  refreshInterval?: string;
 }
 
 const actionStyles = {
@@ -38,7 +39,7 @@ const actionStyles = {
   }
 };
 
-export function DashboardPage({ onNavigate }: DashboardPageProps) {
+export function DashboardPage({ onNavigate, refreshInterval = '10s' }: DashboardPageProps) {
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -48,13 +49,19 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   // Clock state for welcome banner
   const [time, setTime] = useState(new Date());
 
-  const fetchDashboardData = async () => {
-    setLoading(true);
+  const fetchDashboardData = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [dash, vehs, drvs] = await Promise.all([
         dashboardService.getData(),
-        vehicleService.getAll(),
-        driverService.getAll(),
+        vehicleService.getAll().catch(err => {
+          if (err.response && err.response.status === 403) return [];
+          throw err;
+        }),
+        driverService.getAll().catch(err => {
+          if (err.response && err.response.status === 403) return [];
+          throw err;
+        }),
       ]);
       setDashboardData(dash);
       setVehicles(vehs);
@@ -62,19 +69,32 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
       setError('');
     } catch (err: any) {
       console.error(err);
-      setError('Failed to load dashboard metrics from server.');
+      if (!silent) setError('Failed to load dashboard metrics from server.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
+  // Initial mount: load data and set up clock timer
   useEffect(() => {
     fetchDashboardData();
-    
-    // Live updates clock
     const timer = setInterval(() => setTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
+
+  // Polling updates: run on interval changes
+  useEffect(() => {
+    if (refreshInterval === 'manual') return;
+
+    const ms = refreshInterval === '30s' ? 30000 : (refreshInterval === '1m' ? 60000 : 10000);
+    const refreshTimer = setInterval(() => {
+      fetchDashboardData(true); // silent refresh
+    }, ms);
+
+    return () => {
+      clearInterval(refreshTimer);
+    };
+  }, [refreshInterval]);
 
   const getGreeting = () => {
     const hour = time.getHours();
@@ -156,6 +176,90 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   };
 
   const fleetHealth = getFleetHealth();
+
+  // Dynamic Fleet Intelligence Insight recommendations
+  const getFleetIntelligence = () => {
+    const list: Array<{ type: 'warning' | 'critical' | 'success' | 'info'; message: string }> = [];
+
+    // 1. License expirations
+    const today = new Date();
+    let licensesClean = true;
+    drivers.forEach(d => {
+      try {
+        const expiry = new Date(d.license_expiry);
+        const diffTime = expiry.getTime() - today.getTime();
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        if (diffDays > 0 && diffDays <= 30) {
+          list.push({
+            type: 'warning',
+            message: `Driver ${d.name}'s license expires in ${diffDays} days (${d.license_expiry}).`
+          });
+          licensesClean = false;
+        } else if (diffDays <= 0) {
+          list.push({
+            type: 'critical',
+            message: `Driver ${d.name}'s license is EXPIRED! Update compliance records.`
+          });
+          licensesClean = false;
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    });
+    if (licensesClean) {
+      list.push({
+        type: 'success',
+        message: 'All active drivers hold valid compliance licenses.'
+      });
+    }
+
+    // 2. Mileage preventive checks
+    let maintClean = true;
+    vehicles.forEach(v => {
+      if (v.status === 'In Shop') {
+        list.push({
+          type: 'warning',
+          message: `Vehicle ${v.registration_number} is In Shop. Dispatch is blocked.`
+        });
+        maintClean = false;
+      } else if (v.odometer > 25000 && v.status !== 'Retired') {
+        list.push({
+          type: 'info',
+          message: `Vehicle ${v.registration_number} mileage (${v.odometer.toLocaleString()} km) is due for servicing.`
+        });
+        maintClean = false;
+      }
+    });
+    if (maintClean) {
+      list.push({
+        type: 'success',
+        message: 'No vehicles are currently due for routine preventive maintenance.'
+      });
+    }
+
+    // 3. Performance metrics
+    if (dashboardData.recent_trips && dashboardData.recent_trips.length > 0) {
+      const topTrip = [...dashboardData.recent_trips].sort((a, b) => (b.revenue || 0) - (a.revenue || 0))[0];
+      if (topTrip && topTrip.revenue > 0) {
+        list.push({
+          type: 'success',
+          message: `Top dispatch: ${topTrip.source} → ${topTrip.destination} generated INR ${topTrip.revenue.toLocaleString()} revenue.`
+        });
+      }
+    }
+
+    // 4. Utilization rate
+    if (dashboardData.fleet_utilization > 75) {
+      list.push({
+        type: 'success',
+        message: `High Fleet Utilization (${dashboardData.fleet_utilization}%). Asset utilization is excellent!`
+      });
+    }
+
+    return list.slice(0, 5);
+  };
+
+  const fleetIntelligence = getFleetIntelligence();
 
   // Dynamic Quick Actions based on Role permissions
   const quickActions = [];
@@ -333,8 +437,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
           />
         </section>
 
-        {/* Action Center & Activity Timeline Grid */}
-        <section className="mt-5 grid gap-5 md:grid-cols-2">
+        {/* Action Center, Timeline & Fleet Intelligence Grid */}
+        <section className="mt-5 grid gap-5 lg:grid-cols-3">
           {/* Action Center Card */}
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/40">
             <h2 className="text-sm font-semibold text-slate-900 mb-4 flex items-center gap-2">
@@ -389,6 +493,34 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                       </div>
                     </div>
                   ))
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Fleet Intelligence Card */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/40 flex flex-col justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900 mb-4 flex items-center gap-2">
+                <ShieldCheckIcon className="h-4 w-4 text-emerald-500" />
+                Fleet Intelligence Insights
+              </h2>
+              <div className="space-y-2.5 max-h-[190px] overflow-y-auto pr-1">
+                {fleetIntelligence.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-4">No operational recommendations available.</p>
+                ) : (
+                  fleetIntelligence.map((item, idx) => {
+                    let border = 'border-slate-100 bg-slate-50 text-slate-700';
+                    if (item.type === 'warning') border = 'border-amber-100 bg-amber-50/50 text-amber-800';
+                    if (item.type === 'critical') border = 'border-rose-100 bg-rose-50/50 text-rose-800';
+                    if (item.type === 'success') border = 'border-emerald-100 bg-emerald-50/50 text-emerald-800';
+                    
+                    return (
+                      <div key={idx} className={`p-2 rounded-lg border text-[10px] leading-relaxed font-semibold ${border}`}>
+                        {item.message}
+                      </div>
+                    );
+                  })
                 )}
               </div>
             </div>

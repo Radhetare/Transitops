@@ -8,7 +8,7 @@ from app.modules.auth.dependencies import get_current_user, require_admin_manage
 from datetime import datetime
 import re
 
-router = APIRouter(dependencies=[Depends(require_admin_manager_or_safety)])
+router = APIRouter()
 
 class DriverBase(BaseModel):
     name: str
@@ -66,7 +66,7 @@ def get_drivers(
 ):
     return session.exec(select(Driver)).all()
 
-@router.post("", response_model=Driver, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=Driver, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin_manager_or_safety)])
 def create_driver(
     driver_in: DriverCreate,
     session: Session = Depends(get_session),
@@ -94,7 +94,7 @@ def create_driver(
     session.refresh(db_driver)
     return db_driver
 
-@router.put("/{id}", response_model=Driver)
+@router.put("/{id}", response_model=Driver, dependencies=[Depends(require_admin_manager_or_safety)])
 def update_driver(
     id: int,
     driver_in: DriverUpdate,
@@ -133,7 +133,7 @@ def update_driver(
     session.refresh(db_driver)
     return db_driver
 
-@router.delete("/{id}")
+@router.delete("/{id}", dependencies=[Depends(require_admin_manager_or_safety)])
 def delete_driver(
     id: int,
     session: Session = Depends(get_session),
